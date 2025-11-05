@@ -1,0 +1,61 @@
+WITH distance_calc AS (
+  SELECT
+    f.flight_id,
+    f.aircraft_code,
+    f.scheduled_departure,
+    dep.coordinates[1] AS dep_lon,
+    dep.coordinates[0] AS dep_lat,
+    arr.coordinates[1] AS arr_lon,
+    arr.coordinates[0] AS arr_lat
+  FROM flights f
+  JOIN airports dep ON f.departure_airport = dep.airport_code
+  JOIN airports arr ON f.arrival_airport = arr.airport_code
+),
+distances AS (
+  SELECT
+    flight_id,
+    aircraft_code,
+    scheduled_departure,
+    111.111 * DEGREES(
+      ACOS(
+        LEAST(1.0, COS(RADIANS(dep_lat)) * COS(RADIANS(arr_lat)) *
+                     COS(RADIANS(dep_lon - arr_lon)) +
+                     SIN(RADIANS(dep_lat)) * SIN(RADIANS(arr_lat)))
+      )
+    ) AS distance_km
+  FROM distance_calc
+),
+ranked_data AS (
+  SELECT
+    aircraft_code,
+    scheduled_departure,
+    ROUND(distance_km) AS distance_km,
+    LAG(distance_km) OVER (PARTITION BY aircraft_code ORDER BY scheduled_departure) AS prev_distance,
+    ROUND(distance_km - LAG(distance_km) OVER (PARTITION BY aircraft_code ORDER BY scheduled_departure)) AS diff,
+    ROW_NUMBER() OVER (PARTITION BY aircraft_code ORDER BY scheduled_departure DESC) as rn
+  FROM distances
+)
+SELECT
+  aircraft_code,
+  scheduled_departure,
+  distance_km,
+  prev_distance,
+  diff
+FROM ranked_data
+WHERE rn = 1
+ORDER BY aircraft_code, distance_km;
+
+
+
+ aircraft_code |  scheduled_departure   | distance_km |   prev_distance    | diff 
+---------------+------------------------+-------------+--------------------+------
+ 319           | 2017-09-14 20:55:00+03 |       11054 | 11600.152699342847 | -547
+ 321           | 2017-09-14 19:20:00+03 |         736 |  940.2347602882438 | -204
+ 733           | 2017-09-14 18:05:00+03 |         968 | 1104.7935729014368 | -137
+ 763           | 2017-09-14 20:40:00+03 |       10783 | 10465.998976595514 |  317
+ 773           | 2017-09-14 18:55:00+03 |        2092 | 1121.1689431045804 |  970
+ CN1           | 2017-09-14 18:40:00+03 |         878 |   862.832584455173 |   15
+ CR2           | 2017-09-14 19:50:00+03 |         345 |  715.5267065368961 | -370
+ SU9           | 2017-09-14 20:20:00+03 |         437 |  325.0209543631295 |  112
+(8 rows)
+

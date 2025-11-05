@@ -1,0 +1,20 @@
+SELECT
+    aircraft_code,
+    COUNT(*) AS total_flights,
+    DENSE_RANK() OVER (ORDER BY COUNT(*) DESC) AS rank
+FROM flights
+GROUP BY aircraft_code
+ORDER BY total_flights DESC;
+
+ aircraft_code | total_flights | rank 
+---------------+---------------+------
+ CN1           |         18394 |    1
+ CR2           |         17920 |    2
+ SU9           |         16870 |    3
+ 321           |          3872 |    4
+ 733           |          2522 |    5
+ 319           |          2455 |    6
+ 763           |          2421 |    7
+ 773           |          1210 |    8
+(8 rows)
+
